@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - `IslandMaterial.drawMarks` and `isolatesContent`: a material draws what the island holds itself, and
   may lay something over the marks — colour them in the lights where it has no `contentEffect` to do it
