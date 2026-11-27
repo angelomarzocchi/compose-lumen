@@ -144,8 +144,9 @@ island **including the selected plate** (the bar lays no plate over a material),
 is laid out. `IslandLights` carries `lamp`, `lampOn`, `selection` (the plate's rect this frame),
 `accent` and `dark`. Called every frame from draw: no allocations. Optionally `drawMarks` (draws
 the content, then anything over the marks) and `isolatesContent` (draw that layer off-screen this frame),
-for a material that colours the marks without a `contentEffect`. The compose-glass README has the
-complete `GlassIsland` adapter.
+for a material that colours the marks without a `contentEffect`. The compose-glass README (and its
+skill) has the complete `GlassIsland` adapter; use it with `GlassMaterial.liquid(dark, finish = 0.3f)`
+and no tilt unless asked.
 
 ## BounceHaptics
 

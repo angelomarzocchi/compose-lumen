@@ -109,13 +109,15 @@ light inside the glass:
 ```kotlin
 FloatingNavBar(
     items, section, { section = it },
-    material = rememberGlassIsland(backdrop, GlassMaterial.clear(dark), rememberTiltKeyLight()),
+    material = rememberGlassIsland(backdrop, GlassMaterial.liquid(dark, finish = 0.3f)),
 )
 ```
 
-`rememberGlassIsland` is a 40-line adapter; copy it from
-[the compose-glass README](https://github.com/angelomarzocchi/compose-glass#a-navigation-bar-in-glass).
-Lumen does not depend on Glass.
+`rememberGlassIsland` is a short adapter; copy it from
+[the compose-glass README](https://github.com/angelomarzocchi/compose-glass#a-navigation-bar-in-glass)
+(compose-glass 2.0.0). With it the selected label turns white in the selection's light on every
+device, Android 13's full glass or the frosted and tinted glass of older ones: the material draws the
+marks itself (`IslandMaterial.drawMarks`). Lumen does not depend on Glass.
 
 ## LightTabs
 
