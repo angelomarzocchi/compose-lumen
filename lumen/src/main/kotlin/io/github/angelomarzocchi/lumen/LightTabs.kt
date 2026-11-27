@@ -414,9 +414,9 @@ public fun LightTabs(
                 // A material may engrave the marks and the labels in itself.
                 .then(
                     if (material != null) {
-                        Modifier.graphicsLayer {
+                        Modifier.islandContent(material) { size ->
                             val shape = islandShape(size)
-                            renderEffect = material.contentEffect(this, shape, shape.height / 2f, lightsOn(size))
+                            IslandFrame(shape, shape.height / 2f, lightsOn(size))
                         }
                     } else {
                         Modifier

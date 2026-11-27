@@ -182,9 +182,8 @@ public fun LightActions(
                 }
                 .then(
                     if (material != null) {
-                        Modifier.graphicsLayer {
-                            val shape = Rect(Offset.Zero, size)
-                            renderEffect = material.contentEffect(this, shape, size.height / 2f, lightsOn(size))
+                        Modifier.islandContent(material) { size ->
+                            IslandFrame(Rect(Offset.Zero, size), size.height / 2f, lightsOn(size))
                         }
                     } else {
                         Modifier

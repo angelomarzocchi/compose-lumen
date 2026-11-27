@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `IslandMaterial.drawMarks` and `isolatesContent`: a material draws what the island holds itself, and
+  may lay something over the marks — colour them in the lights where it has no `contentEffect` to do it
+  with, as compose-glass does below Android 13. Both have defaults: a material that does not need them
+  is unchanged. `FloatingNavBar`, `LightTabs`, `LightActions` and `LightMenu` call them.
+
 ## 1.2.1
 
 - `LightMenu` is held by the finger instead of kicked: it leans towards where the finger is on it (up

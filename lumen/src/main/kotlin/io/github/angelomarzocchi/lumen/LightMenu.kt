@@ -329,12 +329,13 @@ public fun LightMenu(
     ) {
         Column(
             Modifier
-                .graphicsLayer {
+                .then(
                     if (material != null) {
-                        val body = touch.body(size.width, size.height)
-                        renderEffect = material.contentEffect(this, body, radius, lightsOn())
-                    }
-                }
+                        Modifier.islandContent(material) { size -> IslandFrame(touch.body(size.width, size.height), radius, lightsOn()) }
+                    } else {
+                        Modifier
+                    },
+                )
                 .padding(MenuInset),
         ) {
             var itemIndex = 0

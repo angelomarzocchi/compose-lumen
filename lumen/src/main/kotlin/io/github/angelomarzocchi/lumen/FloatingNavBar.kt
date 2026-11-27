@@ -421,10 +421,10 @@ private fun NavIsland(
             // A material may engrave the marks and the labels in itself.
             .then(
                 if (material != null) {
-                    Modifier.graphicsLayer {
+                    Modifier.islandContent(material) {
                         val f = fold()
                         val shape = islandShape(f)
-                        renderEffect = material.contentEffect(this, shape, shape.height / 2f, lightsAt(f))
+                        IslandFrame(shape, shape.height / 2f, lightsAt(f))
                     }
                 } else {
                     Modifier
