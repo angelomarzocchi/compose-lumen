@@ -42,6 +42,8 @@ dependencies {
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.material3)
+    // LightMenu stretches as glass does, and takes a GlassStretch: the stretch is compose-glass's.
+    api(libs.glass)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
 

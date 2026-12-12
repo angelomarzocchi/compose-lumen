@@ -1,8 +1,6 @@
 package io.github.angelomarzocchi.lumen
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -73,11 +71,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import io.github.angelomarzocchi.glass.GlassStretch
+import io.github.angelomarzocchi.glass.GlassStretchAxes
+import io.github.angelomarzocchi.glass.GlassStretchState
+import io.github.angelomarzocchi.glass.lean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.max
 import kotlin.math.min
 
 /** One line of a [LightMenu]: an [LightMenuItem] to choose, a [LightMenuHeader] or a [LightMenuDivider]. */
@@ -162,6 +163,12 @@ public object LightMenuDefaults {
         divider: Color = MaterialTheme.colorScheme.outlineVariant,
         light: FingerLight = FingerLight.forSurface(island),
     ): LightMenuColors = LightMenuColors(island, content, lit, accent, destructive, secondary, divider, light)
+
+    /**
+     * How the menu gives under the finger: up and down, 6dp with the finger at an edge, on to 16dp past
+     * it, back with a wobble — compose-glass's [GlassStretch.Default] on the vertical axis.
+     */
+    public val stretch: GlassStretch = GlassStretch(axes = GlassStretchAxes.Vertical)
 }
 
 /**
@@ -225,6 +232,10 @@ public fun Modifier.lightMenuHandOff(handOff: LightMenuHandOff): Modifier = this
  *   `selection` is always empty, and its `tabs` are the items.
  * @param handOff the finger that opened the menu, when a long press did: see [LightMenuHandOff].
  * @param haptics whether the finger feels the items and the spring back.
+ * @param stretch how the menu gives under the finger — compose-glass's [GlassStretch], the same as any
+ *   glass surface: [LightMenuDefaults.stretch] leans it up and down; [GlassStretchAxes.Both] leans it
+ *   sideways too, [GlassStretch.Elastic] makes it jelly; null keeps it still. The items hang from the
+ *   edge away from the finger whatever it is, so [GlassStretch.contentFollows] is not read.
  */
 @Composable
 public fun LightMenu(
@@ -240,6 +251,7 @@ public fun LightMenu(
     material: IslandMaterial? = null,
     handOff: LightMenuHandOff? = null,
     haptics: Boolean = true,
+    stretch: GlassStretch? = LightMenuDefaults.stretch,
 ) {
     val items = remember(entries) { entries.filterIsInstance<LightMenuItem>() }
     val currentItems by rememberUpdatedState(items)
@@ -250,6 +262,7 @@ public fun LightMenu(
     touch.scope = scope
     touch.haptics = bounceHaptics
     touch.density = density
+    touch.config = stretch
     touch.enabled = { currentItems.getOrNull(it)?.enabled == true }
     touch.act = { index -> currentItems.getOrNull(index)?.takeIf { it.enabled }?.onClick?.invoke() }
 
@@ -290,7 +303,7 @@ public fun LightMenu(
             .drawBehind {
                 val body = touch.body(size.width, size.height)
                 if (material != null) {
-                    with(material) { drawIsland(body, radius, abs(touch.stretch.value), lightsOn()) }
+                    with(material) { drawIsland(body, radius, touch.stretch.reach(), lightsOn()) }
                     return@drawBehind
                 }
                 clip.reset()
@@ -342,7 +355,11 @@ public fun LightMenu(
             entries.forEachIndexed { entryIndex, entry ->
                 val hung = Modifier
                     .onPlaced { touch.place(entryIndex, it) }
-                    .graphicsLayer { translationY = touch.shift(entryIndex) }
+                    .graphicsLayer {
+                        val shift = touch.shift(entryIndex)
+                        translationX = shift.x
+                        translationY = shift.y
+                    }
                 when (entry) {
                     is LightMenuHeader -> MenuHeader(entry, colors, detailStyle, captionStyle, hung)
                     LightMenuDivider -> Box(hung.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp).height(1.dp).background(colors.divider))
@@ -356,6 +373,38 @@ public fun LightMenu(
         }
     }
 }
+
+/** 1.3.0's [LightMenu], kept for code compiled against it: it stretches as it did. */
+@Deprecated("Kept for binary compatibility with 1.3.0.", level = DeprecationLevel.HIDDEN)
+@Composable
+public fun LightMenu(
+    entries: List<LightMenuEntry>,
+    modifier: Modifier = Modifier,
+    colors: LightMenuColors = LightMenuDefaults.colors(),
+    labelStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    detailStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    captionStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    itemHeight: Dp = 44.dp,
+    iconSize: Dp = 18.dp,
+    cornerRadius: Dp = 22.dp,
+    material: IslandMaterial? = null,
+    handOff: LightMenuHandOff? = null,
+    haptics: Boolean = true,
+): Unit = LightMenu(
+    entries = entries,
+    modifier = modifier,
+    colors = colors,
+    labelStyle = labelStyle,
+    detailStyle = detailStyle,
+    captionStyle = captionStyle,
+    itemHeight = itemHeight,
+    iconSize = iconSize,
+    cornerRadius = cornerRadius,
+    material = material,
+    handOff = handOff,
+    haptics = haptics,
+    stretch = LightMenuDefaults.stretch,
+)
 
 @Composable
 private fun MenuHeader(header: LightMenuHeader, colors: LightMenuColors, titleStyle: TextStyle, captionStyle: TextStyle, modifier: Modifier) {
@@ -450,8 +499,11 @@ internal class MenuTouch(count: Int) {
     val light = IslandLight(count)
     val squish = List(count) { Squish() }
 
-    /** Signed, in pixels: below 0 the top is pulled up, above 0 the bottom is pulled down. */
-    val stretch = Animatable(0f)
+    /** How far the menu is stretched, compose-glass's own: the same motion as any glass. */
+    val stretch = GlassStretchState()
+
+    /** How it stretches; null keeps it still. */
+    var config: GlassStretch? = null
 
     lateinit var scope: CoroutineScope
     var haptics: BounceHaptics? = null
@@ -479,26 +531,35 @@ internal class MenuTouch(count: Int) {
         return menu.localBoundingBoxOf(it, clipBounds = false)
     }
 
-    /** How far entry [entry] is carried by the stretch: all of it at the pulled edge, none at the other. */
-    fun shift(entry: Int): Float {
-        val s = stretch.value
-        val height = coordinates?.size?.height ?: 0
-        if (s == 0f || height <= 0) return 0f
-        val center = (entryRect(entry) ?: return 0f).center.y / height
-        return s * (if (s < 0f) 1f - center else center)
+    /**
+     * How far entry [entry] is carried by the stretch, on each axis: all of it at the pulled edge, none at
+     * the other — hung from the edge away from the finger.
+     */
+    fun shift(entry: Int): Offset {
+        val across = stretch.horizontal.value
+        val down = stretch.vertical.value
+        if (across == 0f && down == 0f) return Offset.Zero
+        val size = coordinates?.size ?: return Offset.Zero
+        val center = (entryRect(entry) ?: return Offset.Zero).center
+        return Offset(hung(across, center.x, size.width.toFloat()), hung(down, center.y, size.height.toFloat()))
+    }
+
+    private fun hung(stretch: Float, at: Float, length: Float): Float {
+        if (stretch == 0f || length <= 0f) return 0f
+        val share = at / length
+        return stretch * (if (stretch < 0f) 1f - share else share)
     }
 
     /** The body this frame, in a [width] × [height] menu: longer on the pulled side, a little narrower. */
     fun body(width: Float, height: Float): Rect {
-        val s = stretch.value
-        val narrow = abs(s) * Narrowing
-        return Rect(narrow, min(s, 0f), width - narrow, height + max(s, 0f))
+        val bounds = Rect(0f, 0f, width, height)
+        return config?.let { stretch.body(bounds, it) } ?: bounds
     }
 
     /** Item [index]'s lit capsule this frame: its row, carried by the stretch. */
     fun litPlate(index: Int): Rect {
         val entry = rowEntry.getOrElse(index) { return Rect.Zero }
-        return (entryRect(entry) ?: return Rect.Zero).translate(0f, shift(entry))
+        return (entryRect(entry) ?: return Rect.Zero).translate(shift(entry))
     }
 
     private fun rowAt(at: Offset): Int {
@@ -554,18 +615,13 @@ internal class MenuTouch(count: Int) {
     }
 
     // The menu leans towards where the finger is, and stays leant until it lifts: towards the top above the
-    // middle, towards the bottom below it, and past an edge further still, less and less.
+    // middle, towards the bottom below it, and past an edge further still, less and less. compose-glass
+    // works out how far; slid off a side that does not stretch, it lets go.
     private fun pull(at: Offset) {
         if (!entered) return
+        val config = config ?: return
         val size = coordinates?.size ?: return
-        val margin = with(density) { LetGoMargin.toPx() }
-        val target = if (at.x < -margin || at.x > size.width + margin) {
-            0f
-        } else {
-            menuStretch(at.y, size.height.toFloat(), with(density) { InsideStretch.toPx() }, with(density) { MaxStretch.toPx() })
-        }
-        if (target == stretch.targetValue && stretch.isRunning) return
-        scope.launch { stretch.animateTo(target, StretchFollow) }
+        stretch.pullTo(config.lean(at, size.toSize(), density), config.follow, scope)
     }
 
     fun end(chosen: Boolean) {
@@ -580,15 +636,20 @@ internal class MenuTouch(count: Int) {
         }
         index = -1
         light.light(-1, scope)
-        val from = stretch.value
-        if (from != 0f) {
+        if (stretch.isStretched) {
+            // Back with a wobble the finger feels, on the axis pulled the most; the other goes back with it.
+            val config = config ?: LightMenuDefaults.stretch
+            val full = with(density) { config.most.toPx() }
+            val acrossMost = abs(stretch.horizontal.value) > abs(stretch.vertical.value)
+            val felt = if (acrossMost) stretch.horizontal else stretch.vertical
+            val other = if (acrossMost) stretch.vertical else stretch.horizontal
             scope.launch {
-                val full = with(density) { MaxStretch.toPx() }
                 val watch = ReboundWatch(0f) { count, overshoot ->
                     haptics?.bounce(bounceStrength(overshoot, full * ReleaseFullBounce, full * ReleaseBounceFloor), landing = count == 1)
                 }
-                stretch.animateTo(0f, StretchRelease) { watch.frame(value, velocity) }
+                felt.animateTo(0f, config.release) { watch.frame(value, velocity) }
             }
+            scope.launch { other.animateTo(0f, config.release) }
         }
         if (picked >= 0 && enabled(picked)) act(picked)
     }
@@ -658,38 +719,6 @@ private const val LightReachRows = 2.5f
 /** How far off the side the finger may wander and still be on the menu, as on the islands. */
 private val LetGoMargin = 48.dp
 
-/**
- * How far the menu leans towards a finger on it: [InsideStretch] with the finger at its top or bottom edge,
- * none at its middle, in proportion in between; past an edge it goes on after the finger towards
- * [MaxStretch], less and less, resisting 1/[StretchStiffness] of the way at first.
- */
-private val InsideStretch = 6.dp
-private val MaxStretch = 16.dp
-private const val StretchStiffness = 2f
-
-/**
- * The stretch, signed (below 0 the top is pulled up), for a finger at [y] on a menu [height] tall: [inside]
- * at either edge, growing in proportion from none at the middle, then on from there towards [most] past the
- * edge, giving 1/[stiffness] of the finger's way at first and less and less.
- */
-internal fun menuStretch(y: Float, height: Float, inside: Float, most: Float, stiffness: Float = StretchStiffness): Float {
-    if (height <= 0f) return 0f
-    val half = height / 2f
-    val off = y - half
-    if (abs(off) <= half) return inside * off / half
-    val room = max(most - inside, 0f)
-    val beyond = abs(off) - half
-    val give = if (room > 0f) inside + room * (1f - exp(-beyond / (room * stiffness))) else inside
-    return if (off < 0f) -give else give
-}
-
-/** The body narrows by this share of its stretch on each side: it keeps some of its volume. */
-private const val Narrowing = 0.12f
-
-/** The stretch after the finger: quick and without bounce, so it reads as the menu held, not thrown. */
-private val StretchFollow = spring<Float>(dampingRatio = 1f, stiffness = 900f)
-
-/** Let go: back with a wobble, spring(0.45, 380), felt as the bar's selected tab is poked. */
-private val StretchRelease = spring<Float>(dampingRatio = 0.45f, stiffness = 380f)
+/** How strong the wobble back is felt: in full at this share of the most stretch, not below this share. */
 private const val ReleaseFullBounce = 0.5f
 private const val ReleaseBounceFloor = 0.06f

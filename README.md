@@ -47,11 +47,13 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("com.github.angelomarzocchi:compose-lumen:1.3.0")
+    implementation("com.github.angelomarzocchi:compose-lumen:1.4.0")
 }
 ```
 
-minSdk 24, compileSdk 37, Compose BOM `2026.09.00` or later, Material 3.
+minSdk 24, compileSdk 37, Compose BOM `2026.09.00` or later, Material 3. From 1.4.0 it brings
+[compose-glass](https://github.com/angelomarzocchi/compose-glass) 2.2.0 with it, from the same JitPack
+repository: `LightMenu` stretches with the glass's own stretch. Nothing is drawn in glass unless you ask.
 
 ## FloatingNavBar
 
@@ -192,6 +194,17 @@ menu is soft and held by the finger: it leans towards where the finger is — it
 finger above the middle, its bottom down below it, 6dp at the edge — and stays so while the finger stays;
 past an edge it goes on after the finger, less and less, up to 16dp. Only a lift lets it wobble back. The
 items are carried with it as if hung from the far edge.
+
+The stretch is compose-glass's, the same as any glass surface's, and `stretch` takes a `GlassStretch`:
+
+```kotlin
+LightMenu(entries, stretch = LightMenuDefaults.stretch)                                // the default: up and down
+LightMenu(entries, stretch = LightMenuDefaults.stretch.copy(axes = GlassStretchAxes.Both)) // sideways too
+LightMenu(entries, stretch = GlassStretch.Elastic.copy(axes = GlassStretchAxes.Vertical))  // more jelly
+LightMenu(entries, stretch = null)                                                      // still
+```
+
+It does not read compose-glass's `LocalGlassStretch`: a menu stretches unless told not to.
 
 With `handOff`, the finger that opened the menu by holding something down chooses without lifting, as
 in iOS's context menus; lifted before it reaches the menu, it leaves the menu open. `material` puts it in

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0
+
+Nothing breaks: the menu feels as it did, and code compiled against 1.3.0 keeps linking (the old
+`LightMenu` signature is still there, hidden).
+
+- `LightMenu` stretches with compose-glass's stretch instead of its own copy of it: the same sums, the
+  same springs, the same 6dp at an edge and 16dp at most, now kept in one place for both libraries.
+- New `LightMenu(stretch = …)`, a compose-glass `GlassStretch`, `LightMenuDefaults.stretch` by default:
+  `GlassStretchAxes.Both` leans the menu sideways as well, the items carried both ways as if hung from
+  the far corner; `GlassStretch.Elastic` and the rest work as on any glass; `null` keeps it still. The
+  wobble back is felt on the axis pulled the most.
+- Depends on compose-glass 2.2.0 (`com.github.angelomarzocchi:compose-glass`, from the JitPack
+  repository lumen already comes from). Nothing is drawn in glass unless a `material` asks for it.
+- Building from source: with compose-glass checked out next to it, lumen builds against it
+  (`-Plumen.glassFromJitPack=true` to use the published one).
+
 ## 1.3.0
 
 - `IslandMaterial.drawMarks` and `isolatesContent`: a material draws what the island holds itself, and

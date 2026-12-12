@@ -1,48 +1,53 @@
 package io.github.angelomarzocchi.lumen
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import io.github.angelomarzocchi.glass.GlassStretchAxes
+import io.github.angelomarzocchi.glass.lean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
-/** How far the menu leans towards the finger: by where it is, never past the most, and without a jump. */
+/**
+ * The menu stretches with compose-glass now: it must still feel as it did when it did the sums itself —
+ * up and down only, 6dp at an edge, on to 16dp past it, half the finger's way at first — and still let go
+ * when the finger slides off a side. The curve itself is compose-glass's to test.
+ */
 class MenuStretchTest {
-    private val height = 260f
-    private val inside = 6f
-    private val most = 16f
+    private val menu = Size(240f, 260f)
+    private val density = Density(1f)
+    private val stretch = LightMenuDefaults.stretch
 
-    private fun at(y: Float) = menuStretch(y, height, inside, most)
+    private fun at(y: Float, x: Float = menu.width / 2f) = stretch.lean(Offset(x, y), menu, density)
 
     @Test
-    fun noneAtTheMiddleAndInsideAtTheEdges() {
-        assertEquals(0f, at(height / 2f), 1e-4f)
-        assertEquals(-inside, at(0f), 1e-4f)
-        assertEquals(inside, at(height), 1e-4f)
+    fun itIsTheMenuItAlwaysWas() {
+        assertEquals(GlassStretchAxes.Vertical, stretch.axes)
+        assertEquals(6.dp, stretch.inside)
+        assertEquals(16.dp, stretch.most)
+        assertEquals(0.5f, stretch.give, 0f)
+        assertEquals(0.12f, stretch.narrowing, 0f)
+        assertEquals(48.dp, stretch.letGo)
     }
 
     @Test
-    fun aboveTheMiddleTheTopIsPulledUpAndBelowTheBottomDown() {
-        assertTrue(at(height * 0.3f) < 0f)
-        assertTrue(at(height * 0.7f) > 0f)
+    fun noneAtTheMiddleInsideAtTheEdgesAndNeverSideways() {
+        assertEquals(Offset.Zero, at(menu.height / 2f))
+        assertEquals(-6f, at(0f).y, 1e-4f)
+        assertEquals(6f, at(menu.height).y, 1e-4f)
+        assertEquals(0f, at(menu.height, x = 0f).x, 0f)
     }
 
     @Test
-    fun growsWithTheFingerNeverPastTheMostAndWithoutAJump() {
-        var before = at(-400f)
-        var y = -400f
-        while (y <= height + 400f) {
-            val now = at(y)
-            assertTrue("not growing at $y", now >= before - 1e-4f)
-            assertTrue("a jump at $y", abs(now - before) < 0.6f)
-            assertTrue("past the most at $y", abs(now) <= most + 1e-4f)
-            before = now
-            y += 1f
-        }
-        assertTrue(at(height + 400f) > most * 0.95f)
+    fun pastTheEdgeItGivesHalfTheFingersWayAtFirstNeverPastTheMost() {
+        assertEquals(6.5f, at(menu.height + 1f).y, 0.02f)
+        assertTrue(at(menu.height + 2_000f).y <= 16f + 1e-4f)
     }
 
     @Test
-    fun pastTheEdgeItGivesHalfTheFingersWayAtFirst() {
-        assertEquals(inside + 0.5f, at(height + 1f), 0.02f)
+    fun slidOffTheSideItLetsGo() {
+        assertEquals(Offset.Zero, at(menu.height, x = menu.width + 100f))
     }
 }

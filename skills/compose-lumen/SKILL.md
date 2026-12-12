@@ -7,7 +7,8 @@ description: How to use the Lumen library (io.github.angelomarzocchi.lumen) — 
 
 Package `io.github.angelomarzocchi.lumen`. Gradle:
 `implementation("com.github.angelomarzocchi:compose-lumen:<version>")` (0.1.1 or later) from `https://jitpack.io`.
-minSdk 24. Depends on Material 3 (colours and typography defaults).
+minSdk 24. Depends on Material 3 (colours and typography defaults) and, from 1.4.0, on compose-glass
+(same JitPack repository, brought in by itself) for `LightMenu`'s stretch.
 
 Shared model: a component takes **every** touch itself — the finger slides from tab to tab carrying a
 light, and **lifting picks the tab that is lit**; sliding more than 48dp off the island cancels. There is
@@ -106,7 +107,11 @@ if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { op
 - `handOff`: put `Modifier.lightMenuHandOff(handOff)` on every opener (it only watches, in the last pass)
   and pass the same instance to the menu. A lift before the finger reaches the menu leaves it open.
 - It leans towards where the finger is and holds it until the finger lifts; the body then reaches up to
-  16dp past the menu's bounds: don't clip its parent tightly.
+  16dp past the menu's bounds (`stretch.most`): don't clip its parent tightly.
+- `stretch: GlassStretch?` (compose-glass's, 1.4.0+): `LightMenuDefaults.stretch` (vertical, 6dp/16dp) by
+  default; `.copy(axes = GlassStretchAxes.Both)` leans it sideways too; `GlassStretch.Elastic.copy(axes =
+  GlassStretchAxes.Vertical)` for jelly; `null` keeps it still. It ignores `LocalGlassStretch`. Do not
+  add stretch to the menu any other way (no `glassStretchFollowsFinger` on it, nor in a material).
 - `colors = LightMenuDefaults.colors(...)`: `content`/`lit` for labels, `accent` for trailing words and
   checks, `destructive`, `secondary` for the header, `divider`.
 
