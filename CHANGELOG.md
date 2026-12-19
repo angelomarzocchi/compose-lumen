@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+Nothing breaks: bars look and move as they did, and code compiled against 1.4.0 keeps linking (the old
+`LightTabs` signature is still there, hidden).
+
+- New `LightTabs(marksMoveThemselves = true)`, for marks with a motion of their own when picked (an
+  animated `LightTab.icon` slot: a sun whose rays light up, a disc that runs round its square). The
+  plate landing then leaves them be — no knock, no pop laid over theirs — so each mark can move its own
+  way instead of all of them the same. They are still pressed in under the finger and a little larger
+  while lit; words alone are still nudged.
+
 ## 1.4.0
 
 Nothing breaks: the menu feels as it did, and code compiled against 1.3.0 keeps linking (the old

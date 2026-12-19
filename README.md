@@ -137,7 +137,8 @@ LightTabs(
 )
 ```
 
-`LightTab.icon` is a slot (`@Composable (selected, tint) -> Unit`) for marks that animate;
+`LightTab.icon` is a slot (`@Composable (selected, tint) -> Unit`) for marks that animate (with
+`marksMoveThemselves = true`, 1.5.0+, the plate's landing leaves them to their own motion);
 `LightTab.description` is what TalkBack says when the label alone would read badly. Labels never wrap:
 the row measures them first and gives ground a step at a time — padding, then equal widths, then the
 label under the icon, and last of all the label itself, which then goes to the screen reader.

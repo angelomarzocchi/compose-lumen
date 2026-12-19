@@ -180,6 +180,10 @@ private data class TabBarLayout(
  *   is then the page's, and the press waits until the finger is plainly on the tabs. Off — a row over a
  *   viewfinder, say — the press is felt the moment the finger lands.
  * @param modifier applied to the bar.
+ * @param marksMoveThemselves the [LightTab.icon]s are marks with a motion of their own when picked — a sun
+ *   whose rays light up, a disc that runs round its square. The plate landing then leaves them be: no
+ *   knock, no pop on top of theirs. They are still pressed in under the finger and still a little
+ *   larger while lit.
  */
 @Composable
 public fun LightTabs(
@@ -195,6 +199,7 @@ public fun LightTabs(
     material: IslandMaterial? = null,
     inScrollingPage: Boolean = true,
     captionStyle: TextStyle = labelStyle,
+    marksMoveThemselves: Boolean = false,
 ) {
     val tabItems = tabs
     if (tabItems.isEmpty()) return
@@ -214,6 +219,8 @@ public fun LightTabs(
 
     val pill = remember { JellyPill() }
     val tabMotions = remember(tabItems.size) { List(tabItems.size) { TabMotion(selected = it == selectedIndex) } }
+    // Not state: read when a landing starts, never drawn from.
+    for (motion in tabMotions) motion.markMovesItself = marksMoveThemselves
     val light = remember(tabItems.size) { IslandLight(tabItems.size) }
     // How far a landing has squashed the island, in pixels its top has come down.
     val squash = remember { Animatable(0f) }
@@ -796,3 +803,35 @@ internal val ActivationKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Ke
  */
 private val TabHorizontalPadding = 12.dp
 private val TabTightPadding = 8.dp
+
+/** 1.4.0's [LightTabs], kept for code compiled against it: the marks are knocked over and pop as they did. */
+@Deprecated("Kept for binary compatibility with 1.4.0.", level = DeprecationLevel.HIDDEN)
+@Composable
+public fun LightTabs(
+    tabs: List<LightTab>,
+    selectedId: Any,
+    onSelect: (Any) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
+    fillWidth: Boolean = false,
+    colors: LumenColors = LumenDefaults.colors(),
+    labelStyle: TextStyle = MaterialTheme.typography.labelLarge,
+    haptics: Boolean = true,
+    material: IslandMaterial? = null,
+    inScrollingPage: Boolean = true,
+    captionStyle: TextStyle = labelStyle,
+): Unit = LightTabs(
+    tabs = tabs,
+    selectedId = selectedId,
+    onSelect = onSelect,
+    modifier = modifier,
+    height = height,
+    fillWidth = fillWidth,
+    colors = colors,
+    labelStyle = labelStyle,
+    haptics = haptics,
+    material = material,
+    inScrollingPage = inScrollingPage,
+    captionStyle = captionStyle,
+    marksMoveThemselves = false,
+)

@@ -66,6 +66,8 @@ LightTabs(
   does not scroll (a viewfinder), pass `inScrollingPage = false`: the press is felt as the finger lands.
 - `material = …` puts it in glass (or any `IslandMaterial`), as for `FloatingNavBar`: the material draws
   the island and the selected plate; `colors.lit` is the accent it lights the plate with.
+- `marksMoveThemselves = true` (1.5.0+) when the icon slots animate themselves on `selected`: the plate's
+  landing then neither knocks them over nor pops them, so each mark keeps its own motion.
 - `LightTabIcons(tabs, selectedId, onSelect)`: the same tabs as icons only (48dp cells, a disc plate),
   with no island of its own — put it on one coloured `LumenColors.island`. Every tab needs an `icon`.
 

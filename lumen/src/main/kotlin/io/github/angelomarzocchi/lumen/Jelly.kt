@@ -344,15 +344,20 @@ internal class TabMotion(selected: Boolean) {
     /** How far a word alone is pushed along the row, in dp: positive to the right. */
     val wordShift = Animatable(0f)
 
+    /** The mark has a motion of its own when picked (`LightTabs(marksMoveThemselves = true)`): a landing leaves it be. */
+    var markMovesItself = false
+
     /**
      * The pill has just landed on this tab: the mark is knocked over, clockwise for a [knock] of 1,
-     * and pops up past its size, and both spring back. A word alone is only nudged the way the pill
-     * came, to the right for a [knock] of 1, and slides back.
+     * and pops up past its size, and both spring back — unless it [markMovesItself]. A word alone is
+     * only nudged the way the pill came, to the right for a [knock] of 1, and slides back.
      */
     suspend fun land(knock: Float) {
         coroutineScope {
-            launch { markScale.animateTo(SelectedIconScale, MarkPop, initialVelocity = MarkPopVelocity) }
-            launch { markTilt.animateTo(0f, MarkWobble, initialVelocity = knock * MarkKnockVelocity) }
+            if (!markMovesItself) {
+                launch { markScale.animateTo(SelectedIconScale, MarkPop, initialVelocity = MarkPopVelocity) }
+                launch { markTilt.animateTo(0f, MarkWobble, initialVelocity = knock * MarkKnockVelocity) }
+            }
             launch { wordShift.animateTo(0f, WordNudge, initialVelocity = knock * WordNudgeVelocity) }
         }
     }

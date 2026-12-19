@@ -5,7 +5,10 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VectorizedSpringSpec
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.runtime.MonotonicFrameClock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -115,5 +118,43 @@ class JellyTest {
         val trail = PlateTrailingEdge as SpringSpec<Float>
         assertTrue(lead.dampingRatio < 1f && trail.dampingRatio > lead.dampingRatio)
         assertTrue(Float.VectorConverter.convertToVector(1f).value == 1f)
+    }
+
+    /** A landing knocks a mark over and pops it, unless the mark moves itself: then it leaves it be. */
+    @Test
+    fun aLandingLeavesAMarkThatMovesItselfBe() {
+        for (moves in listOf(false, true)) {
+            var nanos = 0L
+            val clock = object : MonotonicFrameClock {
+                override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                    // A frame is a turn: the watcher and the springs take theirs one after the other.
+                    yield()
+                    nanos += 16_000_000L
+                    return onFrame(nanos)
+                }
+            }
+            val motion = TabMotion(selected = false).apply { markMovesItself = moves }
+            var tilt = 0f
+            val resting = motion.markScale.value
+            var scale = resting
+            runBlocking(clock) {
+                val watch = launch {
+                    while (true) {
+                        clock.withFrameNanos { }
+                        tilt = maxOf(tilt, kotlin.math.abs(motion.markTilt.value))
+                        scale = maxOf(scale, motion.markScale.value)
+                    }
+                }
+                motion.land(knock = 1f)
+                watch.cancel()
+            }
+            if (moves) {
+                assertEquals(0f, tilt, 0f)
+                assertEquals(resting, scale, 1e-6f)
+            } else {
+                assertTrue("knocked over: $tilt", tilt > 1f)
+                assertTrue("popped: $scale", scale > 1.08f)
+            }
+        }
     }
 }
