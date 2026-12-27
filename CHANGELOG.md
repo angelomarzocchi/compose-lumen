@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0
 
 No API changes: menus compiled against 1.5.0 pick this up as they are.
 
