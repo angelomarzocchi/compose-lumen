@@ -1,6 +1,8 @@
 package io.github.angelomarzocchi.lumen
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -22,9 +24,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -79,6 +83,7 @@ import io.github.angelomarzocchi.glass.lean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /** One line of a [LightMenu]: an [LightMenuItem] to choose, a [LightMenuHeader] or a [LightMenuDivider]. */
@@ -211,6 +216,10 @@ public fun Modifier.lightMenuHandOff(handOff: LightMenuHandOff): Modifier = this
  * it; slid up and down the menu the light goes with it, a tick at every item, and lifting does the item
  * that is lit. Slid off the side the light goes out, and lifting then does nothing.
  *
+ * What is lit is one selector, never two items at once: a capsule that travels from item to item on a
+ * spring, drawn out a little while it runs, and leaning towards the next item as the finger nears it.
+ * Over a [LightMenuDivider] it stays on the nearer item; over a [LightMenuHeader] it goes out.
+ *
  * The menu is soft, and held by the finger: it leans towards where the finger is on it — its top
  * stretched up with the finger above the middle, its bottom down below it, more the nearer the edge —
  * and stays so for as long as the finger stays; past its top or bottom it goes on stretching after the
@@ -227,9 +236,9 @@ public fun Modifier.lightMenuHandOff(handOff: LightMenuHandOff): Modifier = this
  * @param captionStyle the header's subtitle.
  * @param itemHeight each item's height.
  * @param iconSize the side of each item's icon.
- * @param cornerRadius the corners of the menu; the lit item is a capsule inside them.
+ * @param cornerRadius the corners of the menu; the selector is a capsule inside them.
  * @param material draws the body instead of its flat colour — glass, say: see [IslandMaterial]. Its
- *   `selection` is always empty, and its `tabs` are the items.
+ *   `selection` is always empty, and its `tabs` hold one plate: the selector, where it is this frame.
  * @param handOff the finger that opened the menu, when a long press did: see [LightMenuHandOff].
  * @param haptics whether the finger feels the items and the spring back.
  * @param stretch how the menu gives under the finger — compose-glass's [GlassStretch], the same as any
@@ -255,6 +264,7 @@ public fun LightMenu(
 ) {
     val items = remember(entries) { entries.filterIsInstance<LightMenuItem>() }
     val currentItems by rememberUpdatedState(items)
+    val currentEntries by rememberUpdatedState(entries)
     val scope = rememberCoroutineScope()
     val bounceHaptics = rememberBounceHaptics().takeIf { haptics }
     val density = LocalDensity.current
@@ -264,6 +274,7 @@ public fun LightMenu(
     touch.density = density
     touch.config = stretch
     touch.enabled = { currentItems.getOrNull(it)?.enabled == true }
+    touch.isDivider = { currentEntries.getOrNull(it) === LightMenuDivider }
     touch.act = { index -> currentItems.getOrNull(index)?.takeIf { it.enabled }?.onClick?.invoke() }
 
     if (handOff != null) {
@@ -283,9 +294,9 @@ public fun LightMenu(
         lamp = Offset(touch.light.x.value, touch.light.y.value)
         lampOn = touch.light.on.value
         selection = Rect.Zero
-        if (tabLit.size != touch.light.lit.size) tabLit = FloatArray(touch.light.lit.size)
-        tabs = List(touch.light.lit.size) { touch.litPlate(it) }
-        for (i in tabLit.indices) tabLit[i] = touch.light.lit[i].value
+        if (tabLit.size != 1) tabLit = FloatArray(1)
+        tabs = listOf(touch.selector())
+        tabLit[0] = touch.light.lit[0].value
         accent = colors.lit
         this.dark = dark
     }
@@ -313,7 +324,7 @@ public fun LightMenu(
                     drawIslandLight(
                         light = touch.light,
                         look = colors.light,
-                        plate = touch::litPlate,
+                        plate = { touch.selector() },
                         reach = min(size.width, itemHeight.toPx() * LightReachRows),
                         selection = Rect.Zero,
                         overhang = 0f,
@@ -444,7 +455,7 @@ private fun MenuItem(
         targetValue = when {
             !item.enabled -> base.copy(alpha = base.alpha * DisabledAlpha)
             item.destructive -> base
-            index == touch.light.litIndex -> colors.lit
+            index == touch.litIndex -> colors.lit
             else -> base
         },
         animationSpec = LumenMotion.effects(),
@@ -496,7 +507,19 @@ private fun MenuItem(
  */
 @Stable
 internal class MenuTouch(count: Int) {
-    val light = IslandLight(count)
+    /** The finger's glow, and how lit the selector is: the only plate this light has. */
+    val light = IslandLight(1)
+
+    /** The item the selector is on or on its way to, or -1. */
+    var litIndex by mutableIntStateOf(-1)
+        private set
+
+    // The selector's middle, down the menu at rest: the stretch carries it as it carries the rows.
+    private val selectorY = Animatable(0f)
+
+    // The item the keyboard is on, or -1.
+    private var focused = -1
+
     val squish = List(count) { Squish() }
 
     /** How far the menu is stretched, compose-glass's own: the same motion as any glass. */
@@ -509,6 +532,7 @@ internal class MenuTouch(count: Int) {
     var haptics: BounceHaptics? = null
     lateinit var density: androidx.compose.ui.unit.Density
     var enabled: (Int) -> Boolean = { false }
+    var isDivider: (entry: Int) -> Boolean = { false }
     var act: (Int) -> Unit = {}
     var coordinates: LayoutCoordinates? = null
 
@@ -556,19 +580,77 @@ internal class MenuTouch(count: Int) {
         return config?.let { stretch.body(bounds, it) } ?: bounds
     }
 
-    /** Item [index]'s lit capsule this frame: its row, carried by the stretch. */
-    fun litPlate(index: Int): Rect {
-        val entry = rowEntry.getOrElse(index) { return Rect.Zero }
-        return (entryRect(entry) ?: return Rect.Zero).translate(shift(entry))
+    /**
+     * The selector this frame, carried by the stretch: a row's capsule, drawn out along its way and a
+     * little narrower the faster it runs. It never leaves the rows: at either end it flattens instead.
+     */
+    fun selector(): Rect {
+        // Read first: this frame's draw follows the selector, and its speed is no state of its own.
+        val y = selectorY.value
+        val first = rowRect(0) ?: return Rect.Zero
+        val last = rowRect(rowEntry.lastIndex) ?: return Rect.Zero
+        val size = coordinates?.size ?: return Rect.Zero
+        val drawn = min(abs(selectorY.velocity) * SelectorDraw, first.height * SelectorMostDraw)
+        val half = (first.height + drawn) / 2f
+        val narrowed = drawn * SelectorNarrowing
+        return Rect(
+            left = first.left + narrowed,
+            top = max(y - half, first.top),
+            right = first.right - narrowed,
+            bottom = min(y + half, last.bottom),
+        ).translate(
+            hung(stretch.horizontal.value, first.center.x, size.width.toFloat()),
+            hung(stretch.vertical.value, y, size.height.toFloat()),
+        )
+    }
+
+    /** Item [index]'s row at rest. */
+    private fun rowRect(index: Int): Rect? = rowEntry.getOrNull(index)?.let(::entryRect)
+
+    /**
+     * Where the selector's middle goes with the finger at [fingerY] on item [index]: the item's own, and a
+     * little of the way towards the next one as the finger nears it — never towards where there is none.
+     */
+    private fun selectorTarget(index: Int, fingerY: Float): Float? {
+        val row = rowRect(index) ?: return null
+        val off = (fingerY - row.center.y).coerceIn(-row.height / 2f, row.height / 2f)
+        val neighbour = if (off < 0f) joined(index - 1) else joined(index)
+        return row.center.y + if (neighbour) off * SelectorLean else 0f
+    }
+
+    /** Whether nothing but dividers is between item [index] and the one after it. */
+    private fun joined(index: Int): Boolean {
+        if (index < 0 || index >= rowEntry.lastIndex) return false
+        return (rowEntry[index] + 1 until rowEntry[index + 1]).all { isDivider(it) }
+    }
+
+    /**
+     * Sends the selector to item [index], its middle at [y], or puts it out where it is, for -1. Still
+     * lit, even on its way out, it runs there from where it is, at the speed it has; out, it is there.
+     */
+    private fun select(index: Int, y: Float?) {
+        litIndex = index
+        if (index >= 0 && y != null) {
+            val glide = light.lit[0].value > 0f
+            scope.launch { if (glide) selectorY.animateTo(y, SelectorRun) else selectorY.snapTo(y) }
+        }
+        val on = if (index >= 0) 0 else -1
+        if (light.litIndex != on) light.light(on, scope)
     }
 
     private fun rowAt(at: Offset): Int {
         val size = coordinates?.size ?: return -1
         val margin = with(density) { LetGoMargin.toPx() }
         if (at.x < -margin || at.x > size.width + margin) return -1
+        var above: Rect? = null
         for (i in rowEntry.indices) {
-            val row = entryRect(rowEntry[i]) ?: continue
+            val row = rowRect(i) ?: continue
             if (at.y >= row.top && at.y < row.bottom) return i
+            // On a divider: the nearer of the two items it parts, so that the selector never blinks.
+            if (above != null && at.y >= above.bottom && at.y < row.top && joined(i - 1)) {
+                return if (at.y - above.bottom < row.top - at.y) i - 1 else i
+            }
+            above = row
         }
         return -1
     }
@@ -596,13 +678,14 @@ internal class MenuTouch(count: Int) {
         pull(at)
     }
 
-    // Into another item: it lights and sinks, the one before lets go quietly, and the finger feels it.
+    // The selector goes with the finger. Into another item: that one sinks, the one before lets go
+    // quietly, and the finger feels it.
     private fun hover(at: Offset) {
         val next = rowAt(at)
+        select(next, if (next >= 0) selectorTarget(next, at.y) else null)
         if (next == index) return
         if (index >= 0) squish[index].let { left -> scope.launch { left.cancel() } }
         index = next
-        light.light(next, scope)
         if (next >= 0 && enabled(next)) {
             haptics?.press()
             scope.launch { squish[next].pressIn(LumenMotion.FastSpatial) }
@@ -633,9 +716,11 @@ internal class MenuTouch(count: Int) {
             scope.launch {
                 if (picked >= 0 && enabled(picked)) squish.release() else squish.cancel()
             }
+            // It goes out square on its item, whichever way it was leaning.
+            select(index, rowRect(index)?.center?.y)
         }
         index = -1
-        light.light(-1, scope)
+        select(-1, null)
         if (stretch.isStretched) {
             // Back with a wobble the finger feels, on the axis pulled the most; the other goes back with it.
             val config = config ?: LightMenuDefaults.stretch
@@ -654,8 +739,17 @@ internal class MenuTouch(count: Int) {
         if (picked >= 0 && enabled(picked)) act(picked)
     }
 
+    /** Reached from the keyboard, an item is lit as if a finger were on it. */
     fun focus(index: Int, focused: Boolean) {
-        light.focus(index, focused, litPlate(index).center, scope)
+        if (focused) {
+            this.focused = index
+            val row = rowRect(index)
+            if (row != null) light.moveTo(row.center, scope, glide = light.on.value > 0f)
+            select(index, row?.center?.y)
+        } else if (this.focused == index) {
+            this.focused = -1
+            select(-1, null)
+        }
     }
 }
 
@@ -715,6 +809,22 @@ private const val RowPressDepth = 0.035f
 
 /** The finger's light reaches about this many rows round it. */
 private const val LightReachRows = 2.5f
+
+/**
+ * The selector from one item to the next: quick enough to stay under the finger, with a trace of give as
+ * it lands. Sent on before it has arrived, it keeps its speed.
+ */
+private val SelectorRun = spring<Float>(dampingRatio = 0.8f, stiffness = 900f)
+
+/** The selector leans this share of the finger's way off its item's middle: 4dp at most on a 44dp row. */
+private const val SelectorLean = 0.2f
+
+/** The selector is drawn out by the way it goes in this many seconds, up to this share of its height. */
+private const val SelectorDraw = 0.02f
+private const val SelectorMostDraw = 0.3f
+
+/** And narrower on either side by this share of what it is drawn out. */
+private const val SelectorNarrowing = 0.25f
 
 /** How far off the side the finger may wander and still be on the menu, as on the islands. */
 private val LetGoMargin = 48.dp

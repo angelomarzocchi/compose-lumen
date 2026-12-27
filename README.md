@@ -190,7 +190,9 @@ if (open) LightMenu(
 ```
 
 The vertical sibling of `LightActions`: the finger lights the item under it, slides from one to the next
-with a tick at each, and lifting does the item that is lit; slid off the side, lifting does nothing. The
+with a tick at each, and lifting does the item that is lit; slid off the side, lifting does nothing. What
+is lit is one selector, never two items at once: a capsule that travels on a spring from item to item,
+drawn out a little while it runs, and leaning towards the next one as the finger nears it. The
 menu is soft and held by the finger: it leans towards where the finger is — its top stretched up with the
 finger above the middle, its bottom down below it, 6dp at the edge — and stays so while the finger stays;
 past an edge it goes on after the finger, less and less, up to 16dp. Only a lift lets it wobble back. The
@@ -209,7 +211,7 @@ It does not read compose-glass's `LocalGlassStretch`: a menu stretches unless to
 
 With `handOff`, the finger that opened the menu by holding something down chooses without lifting, as
 in iOS's context menus; lifted before it reaches the menu, it leaves the menu open. `material` puts it in
-glass: the `GlassIsland` adapter works unchanged, the items arriving as its `tabs`. The menu places
+glass: the `GlassIsland` adapter works unchanged, the selector arriving as its only tab. The menu places
 nothing itself: position it, and lay a scrim that closes it, where it opens.
 
 ## GlossCard

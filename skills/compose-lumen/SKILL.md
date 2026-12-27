@@ -108,6 +108,9 @@ if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { op
   items' `onClick`s. It consumes touches that land on it, so the scrim under it is not reached.
 - `handOff`: put `Modifier.lightMenuHandOff(handOff)` on every opener (it only watches, in the last pass)
   and pass the same instance to the menu. A lift before the finger reaches the menu leaves it open.
+- One selector travels between the items on a spring; items are never lit two at a time. A material gets it
+  as the only entry of `IslandLights.tabs`/`tabLit`: do not index `tabs` by item in a menu. On a divider it
+  stays on the nearer item, and lifting there does it.
 - It leans towards where the finger is and holds it until the finger lifts; the body then reaches up to
   16dp past the menu's bounds (`stretch.most`): don't clip its parent tightly.
 - `stretch: GlassStretch?` (compose-glass's, 1.4.0+): `LightMenuDefaults.stretch` (vertical, 6dp/16dp) by

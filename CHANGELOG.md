@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+No API changes: menus compiled against 1.5.0 pick this up as they are.
+
+- `LightMenu` lights one selector that travels, instead of lighting each item and letting the one before
+  fade: a finger that ran down the menu left two or three items lit behind it. The capsule goes from item
+  to item on a spring, keeps its speed when sent on, is drawn out a little while it runs, and leans
+  towards the next item as the finger nears it.
+- On a `LightMenuDivider` the selector stays on the nearer item, and lifting there does it: it used to go
+  out for the width of the hairline.
+- With a `material`, `LightMenu`'s `IslandLights.tabs` hold one plate, the selector where it is this
+  frame, instead of one for each item. A material that draws every plate as lit as `tabLit` says, as
+  `GlassIsland` does, needs no change.
+
 ## 1.5.0
 
 Nothing breaks: bars look and move as they did, and code compiled against 1.4.0 keeps linking (the old
